@@ -226,7 +226,8 @@ class TestChatMessagesToResponsesInput:
                 "role": "assistant",
                 "content": "I thought about it.",
                 "codex_reasoning_items": [
-                    {"type": "reasoning", "id": "rs_abc", "encrypted_content": "gAAAA_test_blob"},
+                    {"type": "reasoning", "id": "rs_abc", "encrypted_content": "gAAAA_test_blob",
+                     "summary": [{"type": "summary_text", "text": "Thinking"}]},
                 ],
             },
             {"role": "user", "content": "continue"},
@@ -235,6 +236,7 @@ class TestChatMessagesToResponsesInput:
         reasoning_items = [i for i in items if i.get("type") == "reasoning"]
         assert len(reasoning_items) == 1
         assert reasoning_items[0]["encrypted_content"] == "gAAAA_test_blob"
+        assert reasoning_items[0]["summary"] == [{"type": "summary_text", "text": "Thinking"}]
 
     def test_no_reasoning_items_for_non_codex_messages(self, monkeypatch):
         """Messages without codex_reasoning_items should not inject anything."""
@@ -310,6 +312,7 @@ class TestNormalizeCodexResponse:
         assert len(msg.codex_reasoning_items) == 1
         assert msg.codex_reasoning_items[0]["encrypted_content"] == "gAAAA_secret_blob_123"
         assert msg.codex_reasoning_items[0]["id"] == "rs_456"
+        assert msg.codex_reasoning_items[0]["summary"] == [{"type": "summary_text", "text": "Thinking"}]
 
     def test_no_encrypted_content_when_missing(self, monkeypatch):
         agent = self._make_codex_agent(monkeypatch)
@@ -395,12 +398,14 @@ class TestBuildAssistantMessage:
             reasoning_content=None,
             reasoning_details=None,
             codex_reasoning_items=[
-                {"type": "reasoning", "id": "rs_1", "encrypted_content": "gAAAA_blob"},
+                {"type": "reasoning", "id": "rs_1", "encrypted_content": "gAAAA_blob",
+                 "summary": [{"type": "summary_text", "text": "Thinking"}]},
             ],
         )
         result = agent._build_assistant_message(msg, "stop")
         assert result["codex_reasoning_items"] == [
-            {"type": "reasoning", "id": "rs_1", "encrypted_content": "gAAAA_blob"},
+            {"type": "reasoning", "id": "rs_1", "encrypted_content": "gAAAA_blob",
+             "summary": [{"type": "summary_text", "text": "Thinking"}]},
         ]
 
     def test_plain_message_no_codex_items(self, monkeypatch):
@@ -539,7 +544,8 @@ class TestCodexReasoningPreflight:
                             base_url="https://chatgpt.com/backend-api/codex")
         raw_input = [
             {"role": "user", "content": "hello"},
-            {"type": "reasoning", "encrypted_content": "abc123encrypted", "id": "r_001"},
+            {"type": "reasoning", "encrypted_content": "abc123encrypted", "id": "r_001",
+             "summary": [{"type": "summary_text", "text": "Thinking"}]},
             {"role": "assistant", "content": "hi there"},
         ]
         normalized = agent._preflight_codex_input_items(raw_input)
@@ -552,7 +558,8 @@ class TestCodexReasoningPreflight:
         agent = _make_agent(monkeypatch, "openai-codex", api_mode="codex_responses",
                             base_url="https://chatgpt.com/backend-api/codex")
         raw_input = [
-            {"type": "reasoning", "encrypted_content": "abc123"},
+            {"type": "reasoning", "encrypted_content": "abc123",
+             "summary": [{"type": "summary_text", "text": ""}]},
         ]
         normalized = agent._preflight_codex_input_items(raw_input)
         assert len(normalized) == 1
@@ -579,7 +586,8 @@ class TestCodexReasoningPreflight:
                 "role": "assistant",
                 "content": "hi",
                 "codex_reasoning_items": [
-                    {"type": "reasoning", "encrypted_content": "enc123", "id": "r_1"},
+                    {"type": "reasoning", "encrypted_content": "enc123", "id": "r_1",
+                     "summary": [{"type": "summary_text", "text": "Reasoning"}]},
                 ],
             },
             {"role": "user", "content": "follow up"},
@@ -588,6 +596,7 @@ class TestCodexReasoningPreflight:
         reasoning_items = [i for i in items if isinstance(i, dict) and i.get("type") == "reasoning"]
         assert len(reasoning_items) == 1
         assert reasoning_items[0]["encrypted_content"] == "enc123"
+        assert reasoning_items[0]["summary"] == [{"type": "summary_text", "text": "Reasoning"}]
 
 
 # ── Reasoning effort consistency tests ───────────────────────────────────────
